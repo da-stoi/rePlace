@@ -43,7 +43,7 @@ let mainWindow: Electron.BrowserWindow
     maxHeight: 1000,
     titleBarStyle: isDarwin ? 'hidden' : 'default',
     titleBarOverlay: true,
-    backgroundColor: isDarkMode ? '#1c1917' : '#fafaf9',
+    backgroundColor: isDarkMode ? '#0c0a09' : '#fafaf9',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js')
     }
@@ -117,15 +117,18 @@ ipcMain.on('ping-devices', (event, devices: DeviceInfo[]) => {
   ;(async () => {
     const aliveDevices: HostStatus[] = await Promise.all(
       devices.map(async device => {
+        if (!device.id || !device.connection?.host) {
+          return null
+        }
+
         try {
-          // Ping device ip
           const devicePing = await ping.promise.probe(device.connection.host, {
             timeout: 1
           })
 
           return {
             id: device.id,
-            alive: devicePing.alive || false
+            alive: devicePing.alive
           }
         } catch {
           return {
@@ -134,34 +137,32 @@ ipcMain.on('ping-devices', (event, devices: DeviceInfo[]) => {
           }
         }
       })
+    ).then(results =>
+      results.filter((device): device is HostStatus => device !== null)
     )
 
-    event.reply(
-      'ping-devices-res',
-      aliveDevices.filter(device => device)
-    )
+    event.reply('ping-devices-res', aliveDevices)
   })().catch(console.error)
 })
 
 // Check if a device is connected
 ipcMain.on('check-device', event => {
-  ;(async () => {
+  void (async () => {
     try {
-      await promiseWithTimeout(sftp.list('/usr/share/remarkable'), 1500)
+      await promiseWithTimeout(sftp.list('/usr/share/remarkable'), 3000)
+
       event.reply('check-device-res', { connected: true })
     } catch {
       event.reply('check-device-res', { connected: false })
     }
-  })().catch(console.error)
+  })()
 })
 
 // Watch a connected device
 ipcMain.on('connect-device', (event, connection: Connection) => {
-  ;(async () => {
-    sftp.end()
-
+  void (async () => {
     try {
-      sftp.end()
+      await sftp.end().catch(() => undefined)
 
       await promiseWithTimeout(
         sftp.connect({
@@ -169,23 +170,31 @@ ipcMain.on('connect-device', (event, connection: Connection) => {
           port: connection.port || 22,
           username: connection.username,
           password: connection.password,
-          readyTimeout: 2000
+          readyTimeout: 5000
         }),
-        3000
+        7000
       )
 
       event.reply('connect-device-res', { connected: true })
-    } catch (err) {
+    } catch (error) {
+      console.error('Failed to connect to device:', error)
+
       event.reply('connect-device-res', { connected: false })
-      console.log('Failed to connect to device:', err)
     }
-  })().catch(console.error)
+  })()
 })
 
 // Disconnect from a connected device
 ipcMain.on('disconnect-device', event => {
-  sftp.end()
-  event.reply('disconnect-device-res', { disconnected: true })
+  void (async () => {
+    try {
+      await sftp.end()
+    } catch (error) {
+      console.error('Failed to disconnect from device:', error)
+    } finally {
+      event.reply('disconnect-device-res', { disconnected: true })
+    }
+  })()
 })
 
 // Add new device to user data
@@ -228,48 +237,51 @@ ipcMain.on('remove-device', (_event, id) => {
   store.set('devices', devices)
 })
 
-ipcMain.on('get-files', (event, _connection) => {
-  ;(async () => {
+ipcMain.on('get-files', event => {
+  void (async () => {
     try {
       const files = await promiseWithTimeout(
         sftp.list('/usr/share/remarkable'),
-        2000
+        5000
       )
+
+      const screenNames = [
+        'starting.png',
+        'poweroff.png',
+        'suspended.png',
+        'hibernate.png',
+        'batteryempty.png',
+        'overheating.png',
+        'rebooting.png'
+      ]
 
       const fileNames = files
         .map(file => file.name)
-        .filter(file => {
-          const screens = [
-            'starting.png',
-            'poweroff.png',
-            'suspended.png',
-            'hibernate.png',
-            'batteryempty.png',
-            'overheating.png',
-            'rebooting.png'
-          ]
-          return file.includes('.png') && screens.includes(file)
-        })
+        .filter(file => screenNames.includes(file))
         .sort((a, b) => a.localeCompare(b))
 
       const images: ScreenInfo[] = await Promise.all(
         fileNames.map(async fileName => {
           const image = await sftp.get(`/usr/share/remarkable/${fileName}`)
-          const dataUrl = `data:image/png;base64,${(image as Buffer).toString('base64')}`
-          return { id: fileName, name: fileName, dataUrl, addDate: new Date() }
+
+          return {
+            id: fileName,
+            name: fileName,
+            dataUrl: `data:image/png;base64,${image.toString('base64')}`,
+            addDate: new Date()
+          }
         })
       )
 
       event.reply('get-files-res', images)
-    } catch (err) {
-      event.reply('log', err)
-      console.log('Failed to get files:', err)
+    } catch (error) {
+      console.error('Failed to retrieve remote screens:', error)
 
       event.reply('get-files-res', {
-        error: 'Could not connect to SFTP server'
+        error: error instanceof Error ? error.message : 'Unknown SFTP error'
       })
     }
-  })().catch(console.error)
+  })()
 })
 
 ipcMain.on(

@@ -39,27 +39,26 @@ export function ScreenCarousel({
 }) {
   const [api, setApi] = React.useState<CarouselApi>()
   const [current, setCurrent] = React.useState(0)
-  const [init, setInit] = React.useState(false)
 
   React.useEffect(() => {
-    if (!api) {
-      return
-    }
+    if (!api) return
 
     const updateCurrent = () => {
       const index = api.selectedScrollSnap()
+
       setCurrent(index)
+
       if (onSelect && screens[index]) {
         onSelect(screens[index])
       }
     }
 
-    if (!init) {
-      setInit(true)
-      updateCurrent()
-    }
-
+    updateCurrent()
     api.on('select', updateCurrent)
+
+    return () => {
+      api.off('select', updateCurrent)
+    }
   }, [api, screens, onSelect])
 
   // Scroll to the currentIndex when it changes

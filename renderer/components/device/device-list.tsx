@@ -18,6 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from '../ui/tooltip'
+import { useRouter } from 'next/navigation'
 
 export default function DeviceList({
   devices,
@@ -32,16 +33,25 @@ export default function DeviceList({
   getDevices: () => void
   setAddDevice: (addDevice: boolean) => void
 }) {
+  const router = useRouter()
   const removeDevice = (id: string) => {
     window.ipc?.send('remove-device', id)
     getDevices()
   }
 
+  const connectedDevices = devices.filter(
+    (
+      device
+    ): device is DeviceInfo & {
+      connection: NonNullable<DeviceInfo['connection']>
+    } => Boolean(device.connection)
+  )
+
   return (
     <div className="m-auto flex flex-col">
       <ScrollArea className="h-fit max-h-72 w-full max-w-md overflow-x-auto overflow-y-scroll">
         <div className="my-4 flex w-full flex-col gap-3">
-          {devices.map((device, index) => (
+          {connectedDevices.map((device, index) => (
             <ContextMenu key={index}>
               <ContextMenuTrigger>
                 <div
@@ -68,14 +78,14 @@ export default function DeviceList({
                             <div
                               className={cn(
                                 'size-3 rounded-full',
-                                aliveHosts.includes(device.id)
+                                aliveHosts.includes(device.id || '')
                                   ? 'bg-green-600 dark:bg-green-700'
                                   : 'bg-amber-600 dark:bg-amber-700'
                               )}
                             />
                           </TooltipTrigger>
                           <TooltipContent>
-                            {aliveHosts.includes(device.id) ? (
+                            {aliveHosts.includes(device.id || '') ? (
                               <p>Device found</p>
                             ) : (
                               <p>Device not found</p>
@@ -100,13 +110,15 @@ export default function DeviceList({
                   <Button
                     className="text-background m-auto mr-3"
                     onClick={() =>
-                      (window.location.href = `/connection?host=${device.connection.host}&port=${
-                        device.connection.port
-                      }&username=${device.connection.username}&password=${
-                        device.connection.password
-                      }&displayName=${device.displayName}&type=${
-                        device.type
-                      }&method=${device.method}`)
+                      router.push(
+                        `/connection?host=${device.connection.host}&port=${
+                          device.connection.port
+                        }&username=${device.connection.username}&password=${
+                          device.connection.password
+                        }&displayName=${device.displayName}&type=${
+                          device.type
+                        }&method=${device.method}`
+                      )
                     }>
                     <h3>Connect</h3>
                   </Button>
@@ -120,7 +132,7 @@ export default function DeviceList({
                 </ContextMenuItem>
                 <ContextMenuItem
                   className="text-destructive"
-                  onClick={() => removeDevice(device.id)}>
+                  onClick={() => removeDevice(device.id || '')}>
                   Remove
                 </ContextMenuItem>
               </ContextMenuContent>

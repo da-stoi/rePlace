@@ -1,4 +1,5 @@
-import React from 'react'
+import type React from 'react'
+import type { FaceDetails } from '../../types'
 
 interface EyeProps {
   archHeight: number
@@ -66,16 +67,9 @@ const Mouth: React.FC<MouthProps> = ({
   )
 }
 
-interface FaceDetailProps {
-  rightEye: number[]
-  leftEye: number[]
-  mouth: number[]
-  mouthType: 'arch' | 'ellipse'
-}
-
 interface FaceProps {
   faceColor: string
-  faceDetails: FaceDetailProps
+  faceDetails: FaceDetails
 }
 
 const Face: React.FC<FaceProps> = ({ faceColor, faceDetails }) => {

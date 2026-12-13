@@ -16,6 +16,7 @@ import {
   TooltipTrigger
 } from '../ui/tooltip'
 import { Label } from '../ui/label'
+import { useRouter } from 'next/navigation'
 
 // Step 0: Select device type
 function DeviceSelector({
@@ -100,7 +101,7 @@ function ConnectionMethodSelector({
             deviceInfo.method === 'wifi' && 'outline'
           )}
           onClick={() => handleConnectionMethodSelect('wifi')}>
-          <Wifi className="size-16" />
+          <Wifi className="size-10" />
           <h1 className="text-xl">Wi-Fi</h1>
         </Button>
         <Button
@@ -110,7 +111,7 @@ function ConnectionMethodSelector({
             deviceInfo.method === 'usb' && 'outline'
           )}
           onClick={() => handleConnectionMethodSelect('usb')}>
-          <Cable className="size-16" />
+          <Cable className="size-10" />
           <h1 className="text-xl">USB</h1>
         </Button>
       </div>
@@ -254,7 +255,7 @@ function ConnectionDetails({
           </div>
         </div>
         <span
-          className="text-muted-foreground m-auto inline w-max cursor-pointer select-none underline hover:no-underline"
+          className="text-muted-foreground m-auto inline w-max cursor-pointer underline select-none hover:no-underline"
           onClick={() => {
             window.ipc.externalLink(
               'https://remarkable.guide/guide/access/ssh.html#finding-your-device-password-and-ip-addresses'
@@ -301,6 +302,7 @@ function SaveDevice({
   handleDeviceSave: (displayName: string) => void
   back: () => void
 }) {
+  const router = useRouter()
   const [deviceName, setDeviceName] = React.useState(
     editingDevice.displayName || ''
   )
@@ -324,15 +326,17 @@ function SaveDevice({
         />
       </div>
       <span
-        className="text-muted-foreground mb-4 cursor-pointer select-none text-center underline hover:no-underline"
+        className="text-muted-foreground mb-4 cursor-pointer text-center underline select-none hover:no-underline"
         onClick={() => {
-          window.location.href = `/connection?host=${deviceInfo?.connection?.host}&port=${
-            deviceInfo?.connection?.port
-          }&username=${deviceInfo?.connection?.username}&password=${
-            deviceInfo?.connection?.password
-          }&displayName=${deviceName}&type=${deviceInfo.type}&method=${
-            deviceInfo.method
-          }`
+          router.push(
+            `/connection?host=${deviceInfo?.connection?.host}&port=${
+              deviceInfo?.connection?.port
+            }&username=${deviceInfo?.connection?.username}&password=${
+              deviceInfo?.connection?.password
+            }&displayName=${deviceName}&type=${deviceInfo.type}&method=${
+              deviceInfo.method
+            }`
+          )
         }}>
         Connect without saving
       </span>
@@ -386,28 +390,23 @@ export default function NewDevice({
   // Step 0: Select device type
   const handleDeviceSelect = (type: DeviceType) => {
     if (type === 'redockable') {
-      setDeviceInfo(
-        deviceInfo =>
-          ({
-            ...deviceInfo,
-            type,
-            method: deviceInfo.method ? deviceInfo.method : 'redockable',
-            connection: {
-              host: deviceInfo?.connection?.host
-                ? deviceInfo?.connection?.host
-                : '127.0.0.1',
-              username: deviceInfo?.connection?.username
-                ? deviceInfo?.connection?.username
-                : 'root',
-              password: deviceInfo?.connection?.password
-                ? deviceInfo?.connection?.password
-                : '',
-              port: deviceInfo?.connection?.port
-                ? deviceInfo?.connection?.port
-                : 22
-            }
-          }) as DeviceInfo
-      )
+      setDeviceInfo(deviceInfo => ({
+        ...deviceInfo,
+        type,
+        method: deviceInfo.method ? deviceInfo.method : 'redockable',
+        connection: {
+          host: deviceInfo?.connection?.host
+            ? deviceInfo?.connection?.host
+            : '127.0.0.1',
+          username: deviceInfo?.connection?.username
+            ? deviceInfo?.connection?.username
+            : 'root',
+          password: deviceInfo?.connection?.password
+            ? deviceInfo?.connection?.password
+            : '',
+          port: deviceInfo?.connection?.port ? deviceInfo?.connection?.port : 22
+        }
+      }))
       setCurrentStep(2)
       return
     }
@@ -421,29 +420,24 @@ export default function NewDevice({
 
   // Step 1: Select connection method
   const handleConnectionMethodSelect = (method: DeviceMethod) => {
-    setDeviceInfo(
-      deviceInfo =>
-        ({
-          ...deviceInfo,
-          method,
-          connection: {
-            host: deviceInfo?.connection?.host
-              ? deviceInfo?.connection?.host
-              : method === 'usb'
-                ? '10.11.99.1'
-                : '',
-            username: deviceInfo?.connection?.username
-              ? deviceInfo?.connection?.username
-              : 'root',
-            password: deviceInfo?.connection?.password
-              ? deviceInfo?.connection?.password
-              : '',
-            port: deviceInfo?.connection?.port
-              ? deviceInfo?.connection?.port
-              : 22
-          }
-        }) as DeviceInfo
-    )
+    setDeviceInfo(deviceInfo => ({
+      ...deviceInfo,
+      method,
+      connection: {
+        host: deviceInfo?.connection?.host
+          ? deviceInfo?.connection?.host
+          : method === 'usb'
+            ? '10.11.99.1'
+            : '',
+        username: deviceInfo?.connection?.username
+          ? deviceInfo?.connection?.username
+          : 'root',
+        password: deviceInfo?.connection?.password
+          ? deviceInfo?.connection?.password
+          : '',
+        port: deviceInfo?.connection?.port ? deviceInfo?.connection?.port : 22
+      }
+    }))
     setCurrentStep(2)
   }
 

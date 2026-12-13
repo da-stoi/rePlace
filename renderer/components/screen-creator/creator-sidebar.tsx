@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Label } from '@/components/ui/label'
@@ -72,7 +72,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={70}
               step={10}
               value={[faceDetails.leftEye[0]]}
-              onValueChange={v => updateFaceDetails('leftEye', 0, v[0])}
+              onValueChange={v => updateFaceDetails('leftEye', 0, v[0]!)}
             />
             <Label>Left Eye Width</Label>
             <Slider
@@ -80,7 +80,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={120}
               step={10}
               value={[faceDetails.leftEye[1]]}
-              onValueChange={v => updateFaceDetails('leftEye', 1, v[0])}
+              onValueChange={v => updateFaceDetails('leftEye', 1, v[0]!)}
             />
           </div>
 
@@ -92,7 +92,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={70}
               step={10}
               value={[faceDetails.rightEye[0]]}
-              onValueChange={v => updateFaceDetails('rightEye', 0, v[0])}
+              onValueChange={v => updateFaceDetails('rightEye', 0, v[0]!)}
             />
             <Label>Right Eye Width</Label>
             <Slider
@@ -100,7 +100,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={120}
               step={10}
               value={[faceDetails.rightEye[1]]}
-              onValueChange={v => updateFaceDetails('rightEye', 1, v[0])}
+              onValueChange={v => updateFaceDetails('rightEye', 1, v[0]!)}
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={120}
               step={10}
               value={[faceDetails.mouth[0]]}
-              onValueChange={v => updateFaceDetails('mouth', 0, v[0])}
+              onValueChange={v => updateFaceDetails('mouth', 0, v[0]!)}
             />
             <Label>Mouth Width</Label>
             <Slider
@@ -153,7 +153,7 @@ export const CreatorSidebar: React.FC<CreatorSidebarProps> = ({
               max={240}
               step={10}
               value={[faceDetails.mouth[1]]}
-              onValueChange={v => updateFaceDetails('mouth', 1, v[0])}
+              onValueChange={v => updateFaceDetails('mouth', 1, v[0]!)}
             />
           </div>
         </div>

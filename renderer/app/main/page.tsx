@@ -13,15 +13,10 @@ import SettingsDropdown from '@/components/misc/settings-dropdown'
 
 export default function Connect() {
   const [hideHeader, setHideHeader] = React.useState(false)
-  const [modalOpen, setModalOpen] = React.useState(false)
-
-  React.useEffect(() => {
-    setModalOpen(true)
-  }, [])
 
   return (
     <div className="mt-20">
-      <Dialog open={modalOpen}>
+      <Dialog open>
         <DialogContent className="p-8">
           {/* Header */}
           <div className={cn(hideHeader ? 'hidden' : '')}>

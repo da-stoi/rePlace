@@ -461,28 +461,25 @@ export function UploadEditor({ imageFile, onSave }: UploadEditorProps) {
     })
   }
 
-  // Handle brightness change
   const handleBrightnessChange = (value: number[]) => {
-    setImage({
-      ...image,
-      brightness: value[0]
-    })
+    const brightness = value[0]
+    if (brightness === undefined) return
+
+    setImage(prev => ({ ...prev, brightness }))
   }
 
-  // Handle contrast change
   const handleContrastChange = (value: number[]) => {
-    setImage({
-      ...image,
-      contrast: value[0]
-    })
+    const contrast = value[0]
+    if (contrast === undefined) return
+
+    setImage(prev => ({ ...prev, contrast }))
   }
 
-  // Handle opacity change
   const handleOpacityChange = (value: number[]) => {
-    setImage({
-      ...image,
-      opacity: value[0]
-    })
+    const opacity = value[0]
+    if (opacity === undefined) return
+
+    setImage(prev => ({ ...prev, opacity }))
   }
 
   // Toggle background color
@@ -492,7 +489,8 @@ export function UploadEditor({ imageFile, onSave }: UploadEditorProps) {
 
   // Handle save screen
   const handleSaveScreen = () => {
-    if (!image.file) return
+    const file = image.file
+    if (!file) return
 
     const canvas = document.createElement('canvas')
     canvas.width = editorWidth
@@ -523,7 +521,7 @@ export function UploadEditor({ imageFile, onSave }: UploadEditorProps) {
       const screenInfo: ScreenInfo = {
         id: Date.now().toString(),
         addDate: new Date(),
-        name: image.file.name,
+        name: file.name,
         dataUrl
       }
 

@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import '@/styles/globals.css'
 // import localFont from 'next/font/local'
 
@@ -33,12 +33,12 @@ export default function RootLayout({
       suppressHydrationWarning
       lang="en">
       <body className={cn('bg-background font-sans antialiased')}>
-        <Header />
         <ThemeProvider
           enableSystem
           disableTransitionOnChange
           attribute="class"
           defaultTheme="system">
+          <Header />
           {children}
         </ThemeProvider>
       </body>

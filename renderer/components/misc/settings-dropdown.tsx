@@ -8,14 +8,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuItem
 } from '../ui/dropdown-menu'
+import { useRouter } from 'next/navigation'
 
 export default function SettingsDropdown({
   className
 }: {
   className?: string
 }) {
+  const router = useRouter()
   const navigate = (path: string) => {
-    window.location.href = path
+    router.push(path)
   }
 
   return (
@@ -25,7 +27,7 @@ export default function SettingsDropdown({
           <Button
             variant="outline"
             size="icon"
-            className="absolute right-5 top-5">
+            className="absolute top-5 right-5">
             <Wrench />
           </Button>
         </DropdownMenuTrigger>

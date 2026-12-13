@@ -1,8 +1,6 @@
 'use client'
 
-// import { React.useEffect, React.useRef, React.useState } from 'react'
 import React from 'react'
-import type { DeviceInfo, DeviceMethod, DeviceType, ScreenInfo } from '@/types'
 import {
   CheckCircle,
   ChevronsLeftRightEllipsis,
@@ -12,6 +10,8 @@ import {
   X,
   XCircle
 } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +25,17 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import type {
+  DeviceInfo,
+  ScreenInfo,
+  DeviceType,
+  DeviceMethod,
+  Connection as ConnectionType
+} from '@/types'
+
+type ConnectedDeviceInfo = DeviceInfo & {
+  connection: ConnectionType
+}
 
 function ConnectingModal({
   connected,
@@ -92,130 +103,78 @@ function ConnectingModal({
 }
 
 export default function Connection() {
-  const [connectionFailed, setConnectionFailed] = React.useState<boolean>(false)
-  const [lastHeartbeat, setLastHeartbeat] = React.useState<number>(0)
-  const [heartbeatInterval, setHeartbeatInterval] =
-    React.useState<NodeJS.Timeout | null>()
-  const [retryCount, setRetryCount] = React.useState<number>(0)
-  const [connected, setConnected] = React.useState<boolean>(false)
-  const [deviceInfo, setDeviceInfo] = React.useState<DeviceInfo | null>(null)
-  const [savedScreens, setSavedScreens] = React.useState<ScreenInfo[]>([])
-  const [remoteScreens, setRemoteScreens] = React.useState<ScreenInfo[]>([])
-  const [selectedSavedScreen, setSelectedSavedScreen] =
-    React.useState<ScreenInfo | null>(null)
-  const [selectedRemoteScreen, setSelectedRemoteScreen] =
-    React.useState<ScreenInfo | null>(null)
-  const [showUploadModal, setShowUploadModal] = React.useState<boolean>(false)
-  const [currentStep, setCurrentStep] = React.useState(0)
-  const [successModalOpen, setSuccessModalOpen] = React.useState<boolean>(false)
+  const router = useRouter()
+  const searchParams = useSearchParams()
 
-  const heartbeatIntervalRef = React.useRef(heartbeatInterval)
-  const connectionFailedRef = React.useRef(connectionFailed)
-  const retryCountRef = React.useRef(retryCount)
-  const connectedRef = React.useRef(connected)
-  const lastHeartbeatRef = React.useRef(lastHeartbeat)
+  // Derive device information from the URL instead of duplicating it in state.
+  const deviceInfo = React.useMemo<ConnectedDeviceInfo | null>(() => {
+    const host = searchParams.get('host')
+    const portParam = searchParams.get('port')
+    const port = portParam ? Number.parseInt(portParam, 10) : NaN
+    const username = searchParams.get('username')
+    const password = searchParams.get('password')
 
-  React.useEffect(() => {
-    heartbeatIntervalRef.current = heartbeatInterval
-    connectionFailedRef.current = connectionFailed
-    retryCountRef.current = retryCount
-    connectedRef.current = connected
-    lastHeartbeatRef.current = lastHeartbeat
-  }, [
-    lastHeartbeat,
-    connected,
-    retryCount,
-    connectionFailed,
-    heartbeatInterval
-  ])
-
-  React.useEffect(() => {
-    // Get query params
-    const urlParams = new URLSearchParams(window.location.search)
-    const displayName = urlParams.get('displayName')
-    const type = urlParams.get('type') as DeviceType
-    const method = urlParams.get('method') as DeviceMethod
-    const host = urlParams.get('host')
-    const port = parseInt(urlParams.get('port'))
-    const username = urlParams.get('username')
-    const password = urlParams.get('password')
-
-    if (!host || !username || !password || !port) {
-      window.location.href = `./main`
-      return
+    if (!host || !username || !password || !Number.isInteger(port)) {
+      return null
     }
 
-    // Get saved screens
-    window.ipc.getScreens()
-    window.ipc.on('get-screens-res', (screens: ScreenInfo[]) => {
-      setSavedScreens(screens)
-    })
-
-    // Start ipc event listeners
-    window.ipc.on('connect-device-res', (res: { connected: boolean }) => {
-      setConnected(res.connected)
-      setRetryCount(0)
-      setLastHeartbeat(Date.now())
-
-      // If connection failed, set connection failed state
-      if (!res.connected) {
-        setConnectionFailed(true)
-      }
-    })
-
-    window.ipc.on('check-device-res', (res: { connected: boolean }) => {
-      setLastHeartbeat(Date.now())
-      if (res.connected !== connectedRef.current) {
-        if (res.connected) {
-          setRetryCount(0)
-        }
-        setConnected(res.connected)
-      }
-    })
-
-    window.ipc.on('get-files-res', (res: ScreenInfo[]) => {
-      setRemoteScreens(res)
-    })
-
-    setDeviceInfo({
+    return {
       connection: {
         host,
         port,
         username,
         password
       },
-      displayName,
-      type,
-      method
-    })
-  }, [])
+      displayName: searchParams.get('displayName') ?? undefined,
+      type: searchParams.get('type') as DeviceType,
+      method: searchParams.get('method') as DeviceMethod
+    }
+  }, [searchParams])
 
-  // Check connection every 5 seconds
+  // Connection and screen state.
+  const [connectionFailed, setConnectionFailed] = React.useState(false)
+  const [lastHeartbeat, setLastHeartbeat] = React.useState(0)
+  const [retryCount, setRetryCount] = React.useState(0)
+  const [connected, setConnected] = React.useState(false)
+  const [savedScreens, setSavedScreens] = React.useState<ScreenInfo[]>([])
+  const [remoteScreens, setRemoteScreens] = React.useState<ScreenInfo[]>([])
+  const [selectedSavedScreen, setSelectedSavedScreen] =
+    React.useState<ScreenInfo | null>(null)
+  const [selectedRemoteScreen, setSelectedRemoteScreen] =
+    React.useState<ScreenInfo | null>(null)
+
+  // Modal and workflow state.
+  const [showUploadModal, setShowUploadModal] = React.useState(false)
+  const [currentStep, setCurrentStep] = React.useState(0)
+  const [successModalOpen, setSuccessModalOpen] = React.useState(false)
+
+  // Refs allow interval callbacks to access the latest connection state.
+  const heartbeatIntervalRef = React.useRef<ReturnType<
+    typeof setInterval
+  > | null>(null)
+  const connectionFailedRef = React.useRef(connectionFailed)
+  const retryCountRef = React.useRef(retryCount)
+  const connectedRef = React.useRef(connected)
+  const lastHeartbeatRef = React.useRef(lastHeartbeat)
+
+  // Keep refs synchronized with the latest React state.
   React.useEffect(() => {
-    getFiles()
+    connectionFailedRef.current = connectionFailed
+    retryCountRef.current = retryCount
+    connectedRef.current = connected
+    lastHeartbeatRef.current = lastHeartbeat
+  }, [lastHeartbeat, connected, retryCount, connectionFailed])
 
-    const interval = setInterval(() => {
-      checkConnection()
-    }, 5000)
+  // Retrieve remote screens from the connected device.
+  const getFiles = React.useCallback(() => {
+    if (!deviceInfo) return
 
-    setHeartbeatInterval(interval)
+    window.ipc.getFiles(deviceInfo.connection)
+  }, [deviceInfo])
 
-    return () => {
-      clearInterval(interval)
-    }
-  }, [connected])
-
-  // Clear heartbeat interval on unmount
-  React.useEffect(() => {
-    if (connectionFailed) {
-      clearInterval(heartbeatIntervalRef.current)
-    }
-  }, [connectionFailed])
-
-  const checkConnection = () => {
-    if (connectionFailedRef.current) {
-      return
-    }
+  // Check whether the device is still connected and handle retries.
+  const checkConnection = React.useCallback(() => {
+    if (connectionFailedRef.current) return
 
     if (connectedRef.current && Date.now() - lastHeartbeatRef.current > 10000) {
       setConnected(false)
@@ -231,41 +190,141 @@ export default function Connection() {
       setRetryCount(retryCountRef.current + 1)
     }
 
-    // Check if device is connected
     window.ipc.checkDevice()
-  }
+  }, [])
 
-  const connectDevice = () => {
-    if (!deviceInfo) {
-      return
-    }
+  // Initiate a connection to the device.
+  const connectDevice = React.useCallback(() => {
+    if (!deviceInfo) return
 
-    // Connect to device
     window.ipc.connectDevice(deviceInfo.connection)
-  }
+  }, [deviceInfo])
 
-  const disconnectDevice = () => {
+  // Disconnect and return to the main page.
+  const disconnectDevice = React.useCallback(() => {
     window.ipc?.disconnectDevice()
-    window.location.href = `../main`
-  }
+    router.push('/main')
+  }, [router])
 
-  const getFiles = () => {
-    console.log('getfile', deviceInfo)
+  // Redirect if the URL does not contain valid connection parameters.
+  React.useEffect(() => {
     if (!deviceInfo) {
-      return
+      router.push('/main')
     }
+  }, [deviceInfo, router])
 
-    window.ipc.getFiles(deviceInfo.connection)
-  }
+  // Initialize IPC listeners and retrieve saved screens.
+  React.useEffect(() => {
+    if (!deviceInfo) return
 
+    const unsubscribeScreens = window.ipc.on(
+      'get-screens-res',
+      (result: ScreenInfo[] | { error: string }) => {
+        if (!Array.isArray(result)) {
+          console.error('Failed to retrieve saved screens:', result.error)
+          setSavedScreens([])
+          return
+        }
+
+        setSavedScreens(result)
+      }
+    )
+
+    const unsubscribeConnect = window.ipc.on(
+      'connect-device-res',
+      (res: { connected: boolean }) => {
+        setConnected(res.connected)
+        setRetryCount(0)
+        setLastHeartbeat(Date.now())
+
+        if (res.connected) {
+          setConnectionFailed(false)
+          getFiles()
+        } else {
+          setConnectionFailed(true)
+        }
+      }
+    )
+
+    const unsubscribeCheck = window.ipc.on(
+      'check-device-res',
+      (res: { connected: boolean }) => {
+        setLastHeartbeat(Date.now())
+
+        if (res.connected !== connectedRef.current) {
+          if (res.connected) {
+            setRetryCount(0)
+          }
+
+          setConnected(res.connected)
+        }
+      }
+    )
+
+    const unsubscribeFiles = window.ipc.on(
+      'get-files-res',
+      (result: ScreenInfo[] | { error: string }) => {
+        if (!Array.isArray(result)) {
+          console.error('Failed to retrieve remote screens:', result.error)
+          setRemoteScreens([])
+          return
+        }
+
+        setRemoteScreens(result)
+      }
+    )
+
+    // Request data only after registering listeners.
+    window.ipc.getScreens()
+
+    return () => {
+      unsubscribeScreens()
+      unsubscribeConnect()
+      unsubscribeCheck()
+      unsubscribeFiles()
+    }
+  }, [deviceInfo, getFiles])
+
+  // Start the heartbeat only after the device is connected.
+  React.useEffect(() => {
+    if (!deviceInfo || !connected || connectionFailed) return
+
+    heartbeatIntervalRef.current = setInterval(checkConnection, 5000)
+
+    return () => {
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current)
+        heartbeatIntervalRef.current = null
+      }
+    }
+  }, [deviceInfo, connected, connectionFailed, checkConnection])
+
+  // Ensure the heartbeat is stopped when the connection fails.
+  React.useEffect(() => {
+    if (connectionFailed && heartbeatIntervalRef.current) {
+      clearInterval(heartbeatIntervalRef.current)
+      heartbeatIntervalRef.current = null
+    }
+  }, [connectionFailed])
+
+  // Connect whenever valid device information becomes available.
+  React.useEffect(() => {
+    connectDevice()
+  }, [connectDevice])
+
+  // Upload the selected saved screen to the remote device.
   const uploadScreen = () => {
     if (!deviceInfo || !selectedSavedScreen || !selectedRemoteScreen) {
       return
     }
 
+    const screenName = selectedRemoteScreen.name
+
+    if (!screenName) return
+
     window.ipc.uploadFile({
       connection: deviceInfo.connection,
-      screen: selectedRemoteScreen.name.split('.png')[0],
+      screen: screenName.replace(/\.png$/, ''),
       file: selectedSavedScreen.dataUrl
     })
 
@@ -274,18 +333,13 @@ export default function Connection() {
     setCurrentStep(0)
   }
 
-  React.useEffect(() => {
-    // Connect to device
-    connectDevice()
-  }, [deviceInfo])
-
   if (!deviceInfo) {
     return <PageLoader />
   }
 
   return (
     <div className="mt-20">
-      <div className="fixed right-0 top-0 mr-10 flex w-max flex-row pl-10 pt-20">
+      <div className="fixed top-0 right-0 mr-10 flex w-max flex-row pt-20 pl-10">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -300,7 +354,8 @@ export default function Connection() {
           </Tooltip>
         </TooltipProvider>
       </div>
-      <div className="fixed bottom-0 right-0 mr-5 flex w-max flex-row pb-5">
+
+      <div className="fixed right-0 bottom-0 mr-5 flex w-max flex-row pb-5">
         <Button
           variant="outline"
           className="cursor-default">
@@ -312,17 +367,17 @@ export default function Connection() {
                 : 'bg-amber-700 dark:bg-amber-600'
             )}
           />
-
           <h3 className="text-foreground m-auto">
             {deviceInfo.displayName || 'reMarkable'}
           </h3>
         </Button>
       </div>
+
       <div className="w-content fixed left-1/2 z-10 mb-10 -translate-x-1/2">
         <div
           className={cn(
             'bg-card flex flex-col items-center gap-3 rounded-xl px-5',
-            currentStep > 0 ? 'pb-2 pt-3' : 'pb-4 pt-6'
+            currentStep > 0 ? 'pt-3 pb-2' : 'pt-6 pb-4'
           )}>
           <div className="flex flex-row items-center gap-2">
             <MultiStepIndicator
@@ -336,14 +391,12 @@ export default function Connection() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => {
-                  setCurrentStep(prev => prev - 1)
-                }}>
+                onClick={() => setCurrentStep(prev => prev - 1)}>
                 Back
               </Button>
             )}
           </div>
-          <div className="">
+          <div>
             <h1 className="mb-0 text-center text-xl font-bold">
               {currentStep === 0
                 ? 'Select a screen to rePlace'
@@ -361,29 +414,34 @@ export default function Connection() {
           </div>
         </div>
       </div>
+
       <div className="mx-auto w-[calc(100vw_-_15rem)] pt-32">
-        {/* Current step */}
+        {/* Step 1: Select the screen currently on the device. */}
         {currentStep === 0 && (
           <SelectImage
             currentScreens={remoteScreens}
-            selectedScreen={selectedRemoteScreen}
+            selectedScreen={selectedRemoteScreen ?? undefined}
             selectScreen={remoteScreen => {
               setSelectedRemoteScreen(remoteScreen)
               setCurrentStep(prev => prev + 1)
             }}
           />
         )}
+
+        {/* Step 2: Select the replacement screen. */}
         {currentStep === 1 && (
           <SelectImage
             currentScreens={savedScreens}
-            selectedScreen={selectedSavedScreen}
-            selectScreen={remoteScreen => {
-              setSelectedSavedScreen(remoteScreen)
+            selectedScreen={selectedSavedScreen ?? undefined}
+            selectScreen={savedScreen => {
+              setSelectedSavedScreen(savedScreen)
               setCurrentStep(prev => prev + 1)
             }}
           />
         )}
-        {currentStep === 2 && (
+
+        {/* Step 3: Review and upload the replacement screen. */}
+        {currentStep === 2 && selectedRemoteScreen && selectedSavedScreen && (
           <div>
             <div className="mx-auto flex flex-row items-center justify-center">
               <div>
@@ -401,15 +459,10 @@ export default function Connection() {
                 />
               </div>
             </div>
-            {/* Upload button */}
+
             <Button
               className="text-background fixed bottom-5 left-1/2 -translate-x-1/2"
-              disabled={
-                !connected ||
-                connectionFailed ||
-                !selectedSavedScreen ||
-                !selectedRemoteScreen
-              }
+              disabled={!connected || connectionFailed}
               onClick={() => setShowUploadModal(true)}>
               <FolderInput /> Update Screen
             </Button>
@@ -417,10 +470,10 @@ export default function Connection() {
         )}
       </div>
 
-      {/* Confirm upload modal */}
+      {/* Confirm upload modal. */}
       <Dialog
         open={showUploadModal}
-        onOpenChange={open => setShowUploadModal(open)}>
+        onOpenChange={setShowUploadModal}>
         <DialogContent className="flex flex-col items-center p-10">
           <DialogTitle className="flex flex-row gap-2 text-3xl font-bold">
             <Upload className="m-auto size-8" />
@@ -447,11 +500,12 @@ export default function Connection() {
         </DialogContent>
       </Dialog>
 
-      {/* Success modal */}
+      {/* Success modal. */}
       <Dialog
         open={successModalOpen}
         onOpenChange={open => {
           setSuccessModalOpen(open)
+
           if (open) {
             setTimeout(() => {
               setSuccessModalOpen(false)
@@ -469,7 +523,7 @@ export default function Connection() {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => disconnectDevice()}>
+              onClick={disconnectDevice}>
               Disconnect
             </Button>
             <Button
@@ -481,7 +535,7 @@ export default function Connection() {
         </DialogContent>
       </Dialog>
 
-      {/* Connecting modal */}
+      {/* Connecting modal. */}
       <ConnectingModal
         connected={connected}
         connectionFailed={connectionFailed}

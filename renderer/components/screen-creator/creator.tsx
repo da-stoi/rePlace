@@ -3,13 +3,13 @@
 import { CreatorSidebar } from './creator-sidebar'
 import { CreatorCanvas } from './creator-canvas'
 import React from 'react'
-import type { FaceDetailProps } from './types'
 import { toPng } from 'html-to-image'
 import type { ScreenInfo } from '@/types'
+import type { FaceDetails } from './types'
 
 export function ScreenCreator({ onSave }: { onSave: () => void }) {
   const [theme, setTheme] = React.useState<'dark' | 'light'>('light')
-  const [faceDetails, setFaceDetails] = React.useState<FaceDetailProps>({
+  const [faceDetails, setFaceDetails] = React.useState<FaceDetails>({
     rightEye: [-20, 100],
     leftEye: [-20, 100],
     mouth: [50, 200],
@@ -19,7 +19,7 @@ export function ScreenCreator({ onSave }: { onSave: () => void }) {
   const [linkEyes, setLinkEyes] = React.useState(true)
   const canvasRef = React.useRef<HTMLDivElement>(null)
 
-  const handleFaceDetailChange = (updatedFaceDetail: FaceDetailProps) => {
+  const handleFaceDetailChange = (updatedFaceDetail: FaceDetails) => {
     // If linkEyes is true, check which eye changes and update the other to reflect the same value
     if (linkEyes) {
       if (updatedFaceDetail.leftEye !== faceDetails.leftEye) {
@@ -55,7 +55,15 @@ export function ScreenCreator({ onSave }: { onSave: () => void }) {
     })
 
     try {
-      const dataUrl = await toPng(canvasRef.current, { cacheBust: true })
+      if (!canvasRef.current) {
+        throw new Error('Canvas element not found')
+      }
+
+      await document.fonts.ready
+
+      const dataUrl = await toPng(canvasRef.current, {
+        cacheBust: true
+      })
 
       const screenInfo: ScreenInfo = {
         id: Date.now().toString(),

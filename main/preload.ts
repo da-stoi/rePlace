@@ -20,9 +20,10 @@ const handler = {
   send(channel: string, value: unknown) {
     ipcRenderer.send(channel, value)
   },
-  on(channel: string, callback: (...args: unknown[]) => void) {
+  on<T>(channel: string, callback: (data: T) => void) {
     const subscription = (_event: IpcRendererEvent, ...args: unknown[]) =>
-      callback(...args)
+      callback(args[0] as T)
+
     ipcRenderer.on(channel, subscription)
 
     return () => {

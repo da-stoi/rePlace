@@ -11,6 +11,9 @@ export function SelectImage({
   currentScreens,
   selectScreen
 }: SelectOldImageProps) {
+  console.log('currentScreens:', currentScreens)
+  console.log('Is array:', Array.isArray(currentScreens))
+
   return (
     <div className="flex flex-wrap justify-center">
       {currentScreens.map(screen => (

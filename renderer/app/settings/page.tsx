@@ -35,8 +35,13 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ThemeSelect } from '@/components/misc/theme-select'
 import { Separator } from '@/components/ui/separator'
+import { useRouter } from 'next/navigation'
 
-function DownloadUpdate({ updateDetails }: { updateDetails: UpdateDetails }) {
+function DownloadUpdate({
+  updateDetails
+}: {
+  updateDetails: UpdateDetails | null
+}) {
   if (!updateDetails) {
     return null
   }
@@ -70,11 +75,11 @@ function DownloadUpdate({ updateDetails }: { updateDetails: UpdateDetails }) {
                 <h3>What changed?</h3>
               </AccordionTrigger>
               <AccordionContent>
-                <Markdown
-                  remarkPlugins={[remarkGfm]}
-                  className={style.reactMarkDown}>
-                  {updateDetails.body.replace(/<[^>]*>/g, '').trim()}
-                </Markdown>
+                <div className={style.reactMarkDown}>
+                  <Markdown remarkPlugins={[remarkGfm]}>
+                    {updateDetails.body.replace(/<[^>]*>/g, '').trim()}
+                  </Markdown>
+                </div>
               </AccordionContent>
             </AccordionItem>
           </Accordion>
@@ -102,7 +107,7 @@ function DownloadUpdate({ updateDetails }: { updateDetails: UpdateDetails }) {
               updateDetails.otherAssets.map((asset, index) => (
                 <span
                   key={index}
-                  className="text-foreground/75 hover:text-foreground cursor-pointer text-nowrap text-sm underline hover:no-underline"
+                  className="text-foreground/75 hover:text-foreground cursor-pointer text-sm text-nowrap underline hover:no-underline"
                   onClick={() => {
                     window.ipc.externalLink(asset.browser_download_url)
                   }}>
@@ -118,7 +123,7 @@ function DownloadUpdate({ updateDetails }: { updateDetails: UpdateDetails }) {
 
 export default function Settings() {
   const { theme } = useTheme()
-  const [isClient, setIsClient] = React.useState(false)
+  const router = useRouter()
 
   const [userSettings, setUserSettings] = React.useState<UserSettings | null>(
     null
@@ -127,7 +132,6 @@ export default function Settings() {
     React.useState<UpdateDetails | null>(null)
 
   React.useEffect(() => {
-    setIsClient(true)
     window.ipc.getUpdate()
     window.ipc.getUserSettings()
 
@@ -161,7 +165,7 @@ export default function Settings() {
               variant="default"
               className="my-auto"
               onClick={() => {
-                window.location.href = `/main`
+                router.push(`/main`)
               }}>
               <ChevronLeft /> <h3>Back</h3>
             </Button>
@@ -185,7 +189,7 @@ export default function Settings() {
             <p className="my-2">
               Choose between light and dark themes for the app.
             </p>
-            {isClient && theme && <ThemeSelect />}
+            {theme && <ThemeSelect />}
           </div>
 
           <Separator className="my-4" />
@@ -202,7 +206,7 @@ export default function Settings() {
 
           {/* Skip splash screen */}
           <h3 className="my-5 text-xl">
-            <SkipForward className="mb-1 mr-1 inline size-5" />
+            <SkipForward className="mr-1 mb-1 inline size-5" />
             Skip Splash Screen
           </h3>
           <div className="ml-4">
@@ -236,7 +240,7 @@ export default function Settings() {
 
         <div className="ml-6">
           <h3 className="my-5 text-xl">
-            <FolderGit2 className="mb-1 mr-1 inline size-5" />
+            <FolderGit2 className="mr-1 mb-1 inline size-5" />
             Pre-release updates
           </h3>
           <div className="ml-4">

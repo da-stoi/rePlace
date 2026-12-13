@@ -17,6 +17,44 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   onWheel,
   backgroundColor
 }) => {
+  const [editorSize, setEditorSize] = React.useState({
+    width: 0,
+    height: 0
+  })
+
+  React.useLayoutEffect(() => {
+    const editor = editorRef.current
+
+    if (!editor) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return
+
+      setEditorSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height
+      })
+    })
+
+    observer.observe(editor)
+
+    return () => observer.disconnect()
+  }, [editorRef])
+
+  const { width, height } = editorSize
+
+  const hasEditorSize = width > 0 && height > 0
+
+  const imagePosition = {
+    x: (image.position.x * width) / editorWidth,
+    y: (image.position.y * height) / editorHeight
+  }
+
+  const imageSize = {
+    width: (image.naturalWidth * width) / editorWidth,
+    height: (image.naturalHeight * height) / editorHeight
+  }
+
   return (
     <div className="flex flex-1 flex-col items-center">
       <AspectRatio
@@ -33,9 +71,9 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
           onWheel={onWheel}>
           {image.url && (
             <div
-              className="absolute left-0 top-0 h-full w-full transform-gpu"
+              className="absolute top-0 left-0 h-full w-full transform-gpu"
               style={{
-                transform: `translate(${(image.position.x * (editorRef.current?.getBoundingClientRect().width || 1)) / editorWidth}px, ${(image.position.y * (editorRef.current?.getBoundingClientRect().height || 1)) / editorHeight}px)`,
+                transform: `translate(${imagePosition.x}px, ${imagePosition.y}px)`,
                 transformOrigin: 'top left',
                 cursor: isDragging ? 'grabbing' : 'grab'
               }}>
@@ -43,43 +81,46 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
                 ref={imageRef}
                 width={editorWidth}
                 height={editorHeight}
-                src={
-                  image.url ||
-                  'https://danielstoiber.com/resources/project/replace/icon.png'
-                }
+                src={image.url}
                 alt="Uploaded"
                 className="max-w-none"
-                draggable="false"
+                draggable={false}
                 style={{
                   transform: `scale(${image.scale})`,
                   transformOrigin: 'top left',
                   filter: `brightness(${image.brightness}%) contrast(${image.contrast}%)`,
                   opacity: image.opacity / 100,
-                  width: `${(image.naturalWidth * (editorRef.current?.getBoundingClientRect().width || 1)) / editorWidth}px`,
-                  height: `${(image.naturalHeight * (editorRef.current?.getBoundingClientRect().height || 1)) / editorHeight}px`
+                  width: hasEditorSize ? `${imageSize.width}px` : 0,
+                  height: hasEditorSize ? `${imageSize.height}px` : 0
                 }}
               />
             </div>
           )}
+
           {/* Snap guides */}
           {isSnapping.horizontal && (
-            <div className="pointer-events-none absolute bottom-0 left-1/2 top-0 border-l border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 border-l border-dashed border-blue-500" />
           )}
+
           {isSnapping.vertical && (
-            <div className="pointer-events-none absolute left-0 right-0 top-1/2 border-t border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute top-1/2 right-0 left-0 border-t border-dashed border-blue-500" />
           )}
+
           {/* Edge snap guides */}
           {isSnapping.edges.includes('left') && (
-            <div className="pointer-events-none absolute bottom-0 left-0 top-0 border-l-2 border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute top-0 bottom-0 left-0 border-l-2 border-dashed border-blue-500" />
           )}
+
           {isSnapping.edges.includes('right') && (
-            <div className="pointer-events-none absolute bottom-0 right-0 top-0 border-r-2 border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute top-0 right-0 bottom-0 border-r-2 border-dashed border-blue-500" />
           )}
+
           {isSnapping.edges.includes('top') && (
-            <div className="pointer-events-none absolute left-0 right-0 top-0 border-t-2 border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute top-0 right-0 left-0 border-t-2 border-dashed border-blue-500" />
           )}
+
           {isSnapping.edges.includes('bottom') && (
-            <div className="pointer-events-none absolute bottom-0 left-0 right-0 border-b-2 border-dashed border-blue-500" />
+            <div className="pointer-events-none absolute right-0 bottom-0 left-0 border-b-2 border-dashed border-blue-500" />
           )}
         </div>
       </AspectRatio>

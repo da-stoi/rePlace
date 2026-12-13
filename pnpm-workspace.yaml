@@ -1,0 +1,15 @@
+supportedArchitectures:
+  os:
+    - current
+  cpu:
+    - arm64
+    - x64
+  libc:
+    - current
+
+allowBuilds:
+  '@parcel/watcher': true
+  '@swc/core': true
+  cpu-features: true
+  electron-winstaller: true
+  ssh2: true

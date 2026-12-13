@@ -14,64 +14,57 @@ export default function DeviceManager({
   const [userSettings, setUserSettings] = React.useState<UserSettings | null>(
     null
   )
-  const [editingDevice, setEditingDevice] = React.useState<DeviceInfo | null>(
-    null
+  const [editingDevice, setEditingDevice] = React.useState<DeviceInfo>(
+    {} as DeviceInfo
   )
 
   const devicesRef = React.useRef(devices)
 
-  // Ping devices when the devices list changes
-  React.useEffect(() => {
-    devicesRef.current = devices
-    if (devices.length <= 0) {
-      setHideHeader(true)
-    } else {
-      setHideHeader(false)
-    }
-    window.ipc.pingDevices(devicesRef.current)
-  }, [devices])
-
-  // Reset editing device when adding a new device
-  React.useEffect(() => {
-    if (!addDevice) {
-      setEditingDevice({})
-      setHideHeader(false)
-    } else {
-      setHideHeader(true)
-    }
-  }, [addDevice])
-
-  // Main React.useEffect hook
-  React.useEffect(() => {
-    window.ipc.getUserSettings() // Get user data
-    getDevices() // Get devices
-
-    // Listen for user settings response
-    window.ipc.on('get-user-settings-res', (settings: UserSettings) => {
-      setUserSettings(settings)
-    })
-
-    // Listen for get devices response
-    window.ipc.on('get-devices-res', (devices: DeviceInfo[]) => {
-      setDevices(devices)
-    })
-
-    // Listen for ping devices response
-    window.ipc.on('ping-devices-res', (hosts: HostStatus[]) => {
-      const aliveHosts = hosts.filter(host => host.alive).map(host => host.id)
-      setAliveHosts(aliveHosts)
-    })
-
-    // Ping devices every 5 seconds
-    setInterval(() => {
-      window.ipc.pingDevices(devicesRef.current)
-    }, 5000)
+  const getDevices = React.useCallback(() => {
+    window.ipc.getDevices()
   }, [])
 
-  // Get devices
-  const getDevices = () => {
-    window.ipc.getDevices()
-  }
+  // Keep the latest devices available to the interval callback.
+  React.useEffect(() => {
+    devicesRef.current = devices
+  }, [devices])
+
+  // Synchronize the header visibility and ping devices when relevant state changes.
+  React.useEffect(() => {
+    setHideHeader(addDevice || devices.length <= 0)
+    window.ipc.pingDevices(devices)
+  }, [addDevice, devices, setHideHeader])
+
+  // Initialize IPC listeners and device polling.
+  React.useEffect(() => {
+    window.ipc.getUserSettings()
+    getDevices()
+
+    const handleUserSettings = (settings: UserSettings) => {
+      setUserSettings(settings)
+    }
+
+    const handleDevices = (devices: DeviceInfo[]) => {
+      setDevices(devices)
+    }
+
+    const handlePingDevices = (hosts: HostStatus[]) => {
+      setAliveHosts(hosts.filter(host => host.alive).map(host => host.id))
+    }
+
+    window.ipc.on('get-user-settings-res', handleUserSettings)
+    window.ipc.on('get-devices-res', handleDevices)
+    window.ipc.on('ping-devices-res', handlePingDevices)
+
+    const interval = setInterval(() => {
+      window.ipc.pingDevices(devicesRef.current)
+    }, 5000)
+
+    return () => {
+      clearInterval(interval)
+      // Remove listeners here if your IPC API supports listener removal.
+    }
+  }, [getDevices])
 
   const handleDeviceAddOrEdit = (existingDeviceInfo: DeviceInfo) => {
     setEditingDevice(existingDeviceInfo)
@@ -81,22 +74,22 @@ export default function DeviceManager({
   if (addDevice || devices.length <= 0) {
     return (
       <NewDevice
-        editingDevice={editingDevice}
+        editingDevice={addDevice ? editingDevice : {}}
         getDevices={getDevices}
         existingDevices={devices.length > 0}
-        developerMode={userSettings?.developerMode}
-        setAddDevice={setAddDevice}
-      />
-    )
-  } else {
-    return (
-      <DeviceList
-        getDevices={getDevices}
-        handleAddOrEditDevice={handleDeviceAddOrEdit}
-        devices={devices}
-        aliveHosts={aliveHosts}
+        developerMode={userSettings?.developerMode ?? false}
         setAddDevice={setAddDevice}
       />
     )
   }
+
+  return (
+    <DeviceList
+      getDevices={getDevices}
+      handleAddOrEditDevice={handleDeviceAddOrEdit}
+      devices={devices}
+      aliveHosts={aliveHosts}
+      setAddDevice={setAddDevice}
+    />
+  )
 }

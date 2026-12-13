@@ -28,8 +28,8 @@ export interface EditorCanvasProps {
   image: ImageState
   isDragging: boolean
   isSnapping: SnappingState
-  editorRef: React.RefObject<HTMLDivElement>
-  imageRef: React.RefObject<HTMLImageElement>
+  editorRef: React.RefObject<HTMLDivElement | null>
+  imageRef: React.RefObject<HTMLImageElement | null>
   onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void
   onMouseMove: (e: React.MouseEvent<HTMLDivElement>) => void
   onMouseUp: () => void

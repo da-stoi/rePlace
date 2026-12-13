@@ -2,6 +2,8 @@ appId: com.danielstoiber.replace
 productName: rePlace
 copyright: Copyright © 2025 Daniel Stoiber
 
+npmRebuild: false
+
 directories:
   output: dist
   buildResources: resources
@@ -15,8 +17,10 @@ files:
 mac:
   target:
     - target: dmg
-      arch: universal
-  artifactName: '${productName}-${version}-macos.${ext}'
+      arch:
+        - arm64
+        - x64
+  artifactName: '${productName}-${version}-macos-${arch}.${ext}'
   hardenedRuntime: true
   gatekeeperAssess: false
 
@@ -36,24 +40,45 @@ dmg:
 win:
   target:
     - target: nsis
-      arch: x64
-  artifactName: '${productName}-${version}-win.${ext}'
+      arch:
+        - x64
+        - arm64
+  artifactName: '${productName}-${version}-win-${arch}.${ext}'
 
 nsis:
   oneClick: false
   perMachine: true
   allowToChangeInstallationDirectory: true
-  artifactName: '${productName}-${version}-setup.exe'
+  artifactName: '${productName}-${version}-${arch}-setup.exe'
 
 linux:
   target:
     - target: AppImage
-      arch: x64
+      arch:
+        - x64
+        - arm64
     - target: deb
-      arch: x64
-  artifactName: '${productName}-${version}-linux.${ext}'
+      arch:
+        - x64
+        - arm64
+    - target: pacman
+      arch:
+        - x64
+        - arm64
+  artifactName: '${productName}-${version}-linux-${arch}.${ext}'
   category: Utility
   synopsis: 'A cross-platform application to customize reMarkable tablets'
   description: 'rePlace is an application for customizing the various screens of a reMarkable tablet.'
   maintainer: 'Daniel Stoiber <replace@danielstoiber.com>'
   icon: 'resources/icon.png'
+
+pacman:
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libxss
+    - libxtst
+    - xdg-utils
+    - at-spi2-core
+    - libsecret

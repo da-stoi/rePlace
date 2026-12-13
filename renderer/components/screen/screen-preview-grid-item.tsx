@@ -78,7 +78,7 @@ export function ScreenPreviewGridItem({
 
   return (
     <div className="relative">
-      <div className="absolute bottom-12 right-1/2 z-10 flex -translate-y-1/2 translate-x-1/2 gap-2">
+      <div className="absolute right-1/2 bottom-12 z-10 flex translate-x-1/2 -translate-y-1/2 gap-2">
         {showDownloadButton && (
           <TooltipProvider>
             <Tooltip>
@@ -123,10 +123,6 @@ export function ScreenPreviewGridItem({
         )}
       </div>
       {showTitle && titlePosition === 'top' && titleBox}
-      {/* <Tilt
-        className={'h-full w-full'}
-        onMouseOver={() => setHovered(true)}
-        onMouseOut={() => setHovered(false)}> */}
       <Image
         src={screen.dataUrl}
         alt={screen.name}
@@ -140,7 +136,6 @@ export function ScreenPreviewGridItem({
         onMouseOut={() => setHovered(false)}
         onClick={() => interactive && setScreenPreviewOpen(true)}
       />
-      {/* </Tilt> */}
       {showTitle && titlePosition === 'bottom' && titleBox}
       <ScreenDialog
         screen={screen}

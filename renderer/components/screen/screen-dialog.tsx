@@ -25,7 +25,7 @@ export default function ScreenDialog({
         <Button
           variant="secondary"
           size="icon"
-          className="absolute right-3 top-3 opacity-50"
+          className="absolute top-3 right-3 opacity-50"
           onClick={() => setScreenPreviewOpen(false)}>
           <X />
         </Button>

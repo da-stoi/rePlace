@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { AspectRatio } from '../ui/aspect-ratio'
 import { creatorWidth, creatorHeight } from './constants'
 import Screen from './templates/screen'
@@ -6,7 +6,7 @@ import type { ScreenCreatorProps } from './types'
 import { cn } from '@/lib/utils'
 
 export interface ScreenCreatorCanvasProps extends ScreenCreatorProps {
-  canvasRef: React.RefObject<HTMLDivElement>
+  canvasRef: React.RefObject<HTMLDivElement | null>
   download: boolean
 }
 

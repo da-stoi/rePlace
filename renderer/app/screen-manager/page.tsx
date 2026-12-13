@@ -27,8 +27,11 @@ import {
 } from '@/components/ui/dialog'
 import { UploadEditor } from '@/components/upload-editor/upload-editor'
 import { ScreenCreator } from '@/components/screen-creator/creator'
+import { useRouter } from 'next/navigation'
 
 export default function ScreenManager() {
+  const router = useRouter()
+
   const [gridView, setGridView] = React.useState(true)
   const [screens, setScreens] = React.useState<ScreenInfo[]>([])
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
@@ -37,15 +40,29 @@ export default function ScreenManager() {
   const [isCreatorOpen, setIsCreatorOpen] = React.useState(false)
 
   React.useEffect(() => {
+    const unsubscribeScreens = window.ipc.on(
+      'get-screens-res',
+      (result: ScreenInfo[] | { error: string }) => {
+        if (!Array.isArray(result)) {
+          console.error('Failed to retrieve screens:', result.error)
+          setScreens([])
+          return
+        }
+
+        setScreens(result)
+      }
+    )
+
     window.ipc.getScreens()
 
-    // Listen for screens response
-    window.ipc.on('get-screens-res', (screens: ScreenInfo[]) => {
-      setScreens(screens)
-    })
+    return unsubscribeScreens
   }, [])
 
-  const handleFileUpload = (file: File) => {
+  const handleFileUpload = (file: File | undefined) => {
+    if (!file) {
+      return
+    }
+
     setSelectedFile(file)
     setIsEditorOpen(true)
   }
@@ -80,7 +97,7 @@ export default function ScreenManager() {
               variant="default"
               className="my-auto"
               onClick={() => {
-                window.location.href = `/main`
+                router.push(`/main`)
               }}>
               <ChevronLeft /> <h3>Back</h3>
             </Button>

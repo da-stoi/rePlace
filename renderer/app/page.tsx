@@ -4,10 +4,13 @@ import React from 'react'
 import type { UpdateDetails, UserSettings } from '@/types'
 import { useTheme } from 'next-themes'
 import notify from '@/lib/notify'
-import { motion } from 'motion/react'
+import { motion, type Transition } from 'motion/react'
+import { useRouter } from 'next/navigation'
 
 export default function StartupAnimation() {
   const { setTheme } = useTheme()
+
+  const router = useRouter()
 
   const [open, setOpen] = React.useState<boolean>(false)
   const [animationComplete, setAnimationComplete] =
@@ -19,7 +22,7 @@ export default function StartupAnimation() {
   const placeText = React.useRef<HTMLHeadingElement>(null) // P/Place text
 
   // Spring animation properties
-  const springProps = {
+  const springProps: Transition = {
     type: 'spring',
     stiffness: 200,
     damping: 20
@@ -27,79 +30,88 @@ export default function StartupAnimation() {
 
   // Change text on open
   React.useEffect(() => {
-    if (open) {
-      // Change text
-      reText.current.textContent = 're'
-      placeText.current.textContent = 'Place'
-    } else {
-      // Change text
-      reText.current.textContent = 'r'
-      placeText.current.textContent = 'P'
+    if (reText.current) {
+      reText.current.textContent = open ? 're' : 'r'
+    }
+
+    if (placeText.current) {
+      placeText.current.textContent = open ? 'Place' : 'P'
     }
   }, [open])
 
   // Get user settings and check for updates, then animate
   React.useEffect(() => {
+    let unsubscribeSettings = () => {}
+
+    unsubscribeSettings = window.ipc.on(
+      'get-user-settings-res',
+      (settings: UserSettings) => {
+        // Remove listener so subsequent settings requests don't trigger this.
+        unsubscribeSettings()
+
+        if (settings.theme) {
+          setTheme(settings.theme)
+        } else {
+          setTheme('system')
+        }
+
+        if (settings.skipSplashScreen) {
+          router.replace('/main')
+        }
+      }
+    )
+
+    const unsubscribeUpdate = window.ipc.on(
+      'get-update-res',
+      (details: UpdateDetails | false) => {
+        if (details) {
+          notify(
+            'Update available',
+            `A new version of rePlace is available for download: ${details.name}`,
+            () => router.push('/settings#update')
+          )
+        }
+      }
+    )
+
     window.ipc.getUpdate()
     window.ipc.getUserSettings()
 
-    // Get user settings
-    window.ipc.on('get-user-settings-res', (settings: UserSettings) => {
-      // Set theme
-      if (settings.theme) {
-        setTheme(settings.theme)
-      } else {
-        setTheme('system') // Default to system theme
-      }
-
-      // Skip splash screen if enabled
-      if (settings.skipSplashScreen) {
-        window.location.href = './main'
-      }
-    })
-
-    window.ipc.on('get-update-res', (details: UpdateDetails | false) => {
-      if (details) {
-        notify(
-          'Update available',
-          `A new version of rePlace is available for download: ${details.name}`,
-          () => {
-            window.location.href = `/settings#update`
-          }
-        )
-      }
-    })
-
-    // Fade in animation
-    setTimeout(() => {
-      setFadeInComplete(true) // Fade in
+    const fadeInTimeout = setTimeout(() => {
+      setFadeInComplete(true)
     }, 600)
 
-    // Scale animation
-    setTimeout(() => {
-      setOpen(true) // Scale in
+    const animationTimeout = setTimeout(() => {
+      setOpen(true)
+
       setTimeout(() => {
-        setOpen(false) // Scale out
+        setOpen(false)
       }, 2000)
     }, 1200)
 
-    // Fade out animation
-    setTimeout(() => {
-      setAnimationComplete(true) // Fade out
+    const fadeOutTimeout = setTimeout(() => {
+      setAnimationComplete(true)
     }, 3500)
-  }, [])
 
-  // Redirect to main page
+    return () => {
+      unsubscribeSettings()
+      unsubscribeUpdate()
+      clearTimeout(fadeInTimeout)
+      clearTimeout(animationTimeout)
+      clearTimeout(fadeOutTimeout)
+    }
+  }, [router, setTheme])
+
   React.useEffect(() => {
     if (animationComplete) {
-      window.location.href = './main'
+      router.replace('/main')
     }
-  }, [animationComplete])
+  }, [animationComplete, router])
 
   return (
     <motion.div
       ref={block}
-      className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+      className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
       initial={{ opacity: 0 }}
       animate={{ opacity: fadeInComplete ? (animationComplete ? 0 : 1) : 0 }}
       transition={{ duration: 0.4, ...springProps }}>
@@ -111,20 +123,19 @@ export default function StartupAnimation() {
         transition={{ duration: 0.2, ...springProps }}
         onClick={() => setOpen(!open)}>
         <motion.h1
-          ref={reText}
-          className="text-background m-auto inline-block text-clip font-mono text-6xl font-bold"
+          className="text-background font-heading m-auto inline-block text-6xl font-bold text-clip"
           initial={{ width: '30px' }}
           animate={{ width: open ? '60px' : '30px' }}
           transition={{ duration: 0.2, ...springProps }}>
-          r
+          {open ? 're' : 'r'}
         </motion.h1>
+
         <motion.h1
-          ref={placeText}
-          className="text-background m-auto inline-block text-clip font-mono text-6xl font-bold"
+          className="text-background font-heading m-auto inline-block text-6xl font-bold text-clip"
           initial={{ width: '38px' }}
           animate={{ width: open ? '150px' : '38px' }}
           transition={{ duration: 0.2, ...springProps }}>
-          P
+          {open ? 'Place' : 'P'}
         </motion.h1>
       </motion.div>
       <br />

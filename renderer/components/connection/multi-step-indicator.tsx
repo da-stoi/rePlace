@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { cn } from '@/lib/utils'
 import { Progress } from '../ui/progress'
 
@@ -46,7 +46,7 @@ const MultiStepIndicator: React.FC<MultiStepIndicatorProps> = ({
         /> */}
 
         {/* Step indicators */}
-        <div className="absolute left-0 top-1/4 flex w-full items-center justify-between">
+        <div className="absolute top-1/4 left-0 flex w-full items-center justify-between">
           {Array.from({ length: totalSteps }).map((_item, index) => (
             <div
               key={index}
