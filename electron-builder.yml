@@ -21,7 +21,9 @@ mac:
         - arm64
         - x64
   artifactName: '${productName}-${version}-macos-${arch}.${ext}'
-  hardenedRuntime: true
+
+  identity: '-'
+  hardenedRuntime: false
   gatekeeperAssess: false
 
 dmg:
